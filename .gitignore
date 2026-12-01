@@ -1,0 +1,19 @@
+# VS Code
+.vscode/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Environment secrets
+.env
+.env.*
+
+# Hadoop temporary files
+*.pid
