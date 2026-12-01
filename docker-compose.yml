@@ -1,6 +1,9 @@
 services:
   hadoop:
-    image: minh119962/bigdatalab-hadoop:3.3.6
+    image: bigdatalab-hadoop:3.3.6-postgres
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: hadoop-node
     hostname: hadoop-node
     restart: unless-stopped
@@ -10,10 +13,26 @@ services:
       - "8088:8088"
 
     volumes:
+      # Hadoop HDFS persistent storage
       - hadoop_data:/data/hdfs
+
+      # Existing Hive storage
       - hive_metastore:/data/hive-metastore
+
+      # Hadoop startup script
       - ./scripts/start-hadoop.sh:/usr/local/bin/start-hadoop.sh:ro
+
+      # Hive configuration: PostgreSQL Metastore
+      - ./config/hive/hive-site.xml:/opt/hive/conf/hive-site.xml:ro
+
+    networks:
+      - bigdata-net
 
 volumes:
   hadoop_data:
   hive_metastore:
+
+networks:
+  bigdata-net:
+    external: true
+    name: bigdatalab-hadoop-setup_default

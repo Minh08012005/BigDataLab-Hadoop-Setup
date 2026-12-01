@@ -310,3 +310,103 @@ Tài liệu này sẽ hướng dẫn từng bước, kèm hình ảnh minh họa
 **BigDataLab – Hadoop Environment Setup**
 
 Repository phục vụ việc chuẩn hóa và bàn giao môi trường Hadoop cho các thành viên trong nhóm Big Data.
+
+## Hadoop – Hive – PostgreSQL Infrastructure
+
+### 1. Giới thiệu
+
+Môi trường Hadoop được mở rộng với PostgreSQL làm hệ quản trị dữ liệu cho Hive Metastore.
+
+Hệ thống sử dụng Docker để triển khai và quản lý môi trường, giúp các thành viên có thể sử dụng chung nền tảng khi phát triển Data Pipeline.
+
+### 2. Thành phần
+
+| Thành phần     | Vai trò                              |
+| -------------- | ------------------------------------ |
+| Hadoop 3.3.6   | Distributed Storage và xử lý dữ liệu |
+| HDFS           | Lưu trữ dữ liệu phân tán             |
+| Hive 3.1.3     | Truy vấn và quản lý dữ liệu          |
+| PostgreSQL 15  | Lưu trữ Hive Metastore               |
+| JDBC Driver    | Kết nối Hive với PostgreSQL          |
+| Docker Compose | Quản lý môi trường triển khai        |
+
+### 3. Cấu trúc thư mục
+
+```text
+BigDataLab-Hadoop-Setup/
+├── config/
+│   └── hive/
+│       └── hive-site.xml
+├── drivers/
+│   └── postgresql-42.2.27.jar
+├── scripts/
+│   ├── postgres/
+│   │   └── init-databases.sql
+│   └── start-hadoop.sh
+├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
+├── README.md
+└── TEAM_WORKFLOW.md
+```
+
+### 4. Khởi động môi trường
+
+Build Hadoop image:
+
+```bash
+docker compose build hadoop
+```
+
+Khởi động Hadoop:
+
+```bash
+docker compose up -d hadoop
+```
+
+Kiểm tra container:
+
+```bash
+docker ps
+```
+
+### 5. Khởi tạo Hive Metastore
+
+Khởi tạo schema lần đầu:
+
+```bash
+docker exec hadoop-node bash -c "schematool -dbType postgres -initSchema -verbose"
+```
+
+Kiểm tra thông tin schema:
+
+```bash
+docker exec hadoop-node bash -c "schematool -dbType postgres -info"
+```
+
+### 6. Kiểm tra Hive
+
+Tạo database thử nghiệm:
+
+```bash
+docker exec hadoop-node bash -c "hive -e 'CREATE DATABASE IF NOT EXISTS metadata_test; SHOW DATABASES;'"
+```
+
+### 7. Kiểm tra kết nối
+
+Hive Metastore sử dụng PostgreSQL làm backend lưu trữ metadata.
+
+Thông tin kết nối được cấu hình trong:
+
+```text
+config/hive/hive-site.xml
+```
+
+Các thành viên cần đảm bảo PostgreSQL container đang hoạt động và Hadoop container có thể truy cập PostgreSQL thông qua Docker network.
+
+### 8. Lưu ý
+
+- Không khởi tạo lại Hive Metastore schema nếu schema đã tồn tại.
+- Không xóa Docker volumes khi chưa sao lưu dữ liệu.
+- JDBC Driver phải được đặt đúng vị trí trong thư mục `drivers/`.
+- Các thông tin đăng nhập PostgreSQL được chia sẻ qua kênh nội bộ của nhóm, không lưu mật khẩu trực tiếp trong tài liệu công khai.
