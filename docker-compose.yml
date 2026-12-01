@@ -1,0 +1,18 @@
+services:
+  hadoop:
+    image: minh119962/bigdatalab-hadoop:3.3.6
+    container_name: hadoop-node
+    hostname: hadoop-node
+    restart: unless-stopped
+
+    ports:
+      - "9870:9870"
+      - "8088:8088"
+
+    volumes:
+      - hadoop_data:/data/hdfs
+      - hive_metastore:/data/hive-metastore
+
+volumes:
+  hadoop_data:
+  hive_metastore:
