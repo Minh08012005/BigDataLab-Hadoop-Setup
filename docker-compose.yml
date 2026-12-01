@@ -12,6 +12,7 @@ services:
     volumes:
       - hadoop_data:/data/hdfs
       - hive_metastore:/data/hive-metastore
+      - ./scripts/start-hadoop.sh:/usr/local/bin/start-hadoop.sh:ro
 
 volumes:
   hadoop_data:
