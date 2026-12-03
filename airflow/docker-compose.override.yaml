@@ -1,0 +1,30 @@
+﻿services:
+  airflow-apiserver:
+    networks:
+      - default
+      - hadoop_net
+
+  airflow-scheduler:
+    networks:
+      - default
+      - hadoop_net
+
+  airflow-dag-processor:
+    networks:
+      - default
+      - hadoop_net
+
+  airflow-worker:
+    networks:
+      - default
+      - hadoop_net
+
+  postgres:
+    networks:
+      - default
+      - hadoop_net
+
+networks:
+  hadoop_net:
+    external: true
+    name: bigdata-net

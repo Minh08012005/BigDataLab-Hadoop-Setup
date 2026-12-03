@@ -35,4 +35,4 @@ volumes:
 networks:
   bigdata-net:
     external: true
-    name: bigdatalab-hadoop-setup_default
+    name: bigdata-net

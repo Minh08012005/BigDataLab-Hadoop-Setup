@@ -13,7 +13,22 @@ Thumbs.db
 
 # Environment secrets
 .env
-.env.*
+
 
 # Hadoop temporary files
 *.pid
+
+# Airflow temporary files
+airflow/logs/
+**/__pycache__/
+*.py[cod]
+
+# Airflow SSH private keys
+airflow/config/ssh/airflow_hadoop_key
+airflow/config/ssh/airflow_hadoop_key.pub
+
+# Generated Airflow configuration
+airflow/config/airflow.cfg
+
+# Backup files
+airflow/*.bak
