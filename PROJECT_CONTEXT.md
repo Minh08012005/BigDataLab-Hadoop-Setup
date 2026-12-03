@@ -1,328 +1,316 @@
-# PROJECT_CONTEXT.md
+# PROJECT CONTEXT – BIGDATALAB CITI BIKE
 
-> Tài liệu ngữ cảnh kỹ thuật chung của dự án BigDataLab -- Citi Bike.\
-> Mục đích: giúp thành viên và AI hiểu kiến trúc, môi trường hiện có,
-> quy ước làm việc và những phần chưa được chốt.\
-> **Nguyên tắc:** Phân biệt nội dung đã triển khai/kiểm thử với nội dung
-> mới là định hướng. Không tự giả định một thành phần đã được cài đặt
-> chỉ vì nó nằm trong kế hoạch.
+## 1. Project Overview
 
-## 1. Tổng quan dự án
+Dự án BigDataLab xây dựng một hệ thống Big Data Pipeline sử dụng bộ dữ liệu **Citi Bike Trip Data 2024**.
 
-Nhóm xây dựng pipeline Big Data sử dụng bộ dữ liệu Citi Bike Trip. Mục
-tiêu là thu thập, lưu trữ, xử lý dữ liệu và điều phối các công đoạn
-thành một quy trình có thể kiểm thử, tích hợp và trình bày.
+Mục tiêu:
 
-Nhóm sử dụng công nghệ tương đương với ví dụ trong đề bài. Cụ thể, nhóm
-định hướng dùng **Apache Airflow thay Oozie** để điều phối workflow.
+- Thu thập và lưu trữ dữ liệu.
+- Xử lý và phân tích dữ liệu lớn.
+- Điều phối các công đoạn thành một pipeline thống nhất.
+- Xây dựng môi trường có thể triển khai lại trên máy của các thành viên.
 
-### Pipeline khái quát
+Ngôn ngữ lập trình chính: Python, SQL và các script cần thiết.
 
-1.  Dữ liệu Citi Bike dạng CSV được chuẩn bị và nạp vào PostgreSQL làm
-    nguồn dữ liệu quan hệ.
-2.  Sqoop nhập dữ liệu từ PostgreSQL vào HDFS.
-3.  Flume thu thập dữ liệu log từ nguồn file/streaming phù hợp và chuyển
-    vào HDFS.
-4.  Hive và Pig thực hiện truy vấn, làm sạch hoặc xử lý dữ liệu.
-5.  Airflow điều phối thứ tự và quan hệ phụ thuộc giữa các công đoạn.
-6.  Kết quả xử lý được tổng hợp để phục vụ phân tích và báo cáo.
+Môi trường triển khai: Docker và Docker Compose.
 
-Đây là pipeline ở mức định hướng. Nguồn log, bảng dữ liệu, định dạng lưu
-trữ, lịch chạy và DAG cụ thể do nhóm thống nhất trong quá trình triển
-khai.
+## 2. System Architecture
 
-## 2. Môi trường Hadoop hiện có
+### 2.1. Công nghệ và vai trò
 
-### 2.1 Docker Image
+| Thành phần           | Vai trò                                    |
+| -------------------- | ------------------------------------------ |
+| Docker               | Đóng gói và chạy môi trường                |
+| Hadoop 3.3.6         | Nền tảng Big Data                          |
+| HDFS                 | Lưu trữ dữ liệu phân tán                   |
+| YARN                 | Quản lý tài nguyên và thực thi job         |
+| PostgreSQL           | Cơ sở dữ liệu quan hệ và lưu metadata      |
+| Sqoop 1.4.7          | Import/export dữ liệu giữa RDBMS và Hadoop |
+| Flume 1.11.0         | Thu thập log/event vào Hadoop              |
+| Hive 3.1.3           | Truy vấn và phân tích dữ liệu              |
+| Pig 0.17.0           | Làm sạch và biến đổi dữ liệu               |
+| Apache Airflow 3.1.3 | Điều phối workflow thay cho Oozie          |
 
-Image Hadoop nhóm đã xây dựng và sử dụng:
+### 2.2. Pipeline tổng thể
 
-``` text
+```text
+          CITIBIKE CSV
+                |
+                v
+           POSTGRESQL
+          (Source Data)
+                |
+                | Sqoop Import
+                v
+              HDFS
+             (/raw)
+                |
+                v
+          APACHE PIG
+       (Clean / Transform)
+                |
+                v
+              HDFS
+          (/processed)
+                |
+                v
+              HIVE
+       (Query / Analytics)
+                |
+                v
+       ANALYTICAL RESULTS
+                |
+                v
+            REPORTING
+
+
+    FLUME ---------> HDFS
+    (Log/Event ingestion)
+
+
+    APACHE AIRFLOW
+    (Workflow Orchestration)
+           |
+           +---- Sqoop
+           +---- Pig
+           +---- Hive
+           +---- Hadoop tasks
+```
+
+**Vai trò kết nối:**
+
+- PostgreSQL lưu dữ liệu quan hệ đầu vào.
+- Sqoop chuyển dữ liệu từ PostgreSQL sang HDFS.
+- HDFS là tầng lưu trữ dữ liệu.
+- Pig xử lý và biến đổi dữ liệu.
+- Hive thực hiện truy vấn phân tích.
+- Flume đảm nhiệm một luồng thu thập log/event riêng.
+- Airflow quản lý thứ tự thực hiện và phụ thuộc giữa các công đoạn.
+- YARN quản lý tài nguyên thực thi các job Hadoop.
+
+Đây là kiến trúc mục tiêu. Không mặc định toàn bộ pipeline đã được triển khai hoặc kiểm thử end-to-end.
+
+HBase chưa được xác nhận là thành phần bắt buộc trong kiến trúc hiện tại. Không tự ý bổ sung HBase nếu chưa có quyết định của nhóm.
+
+## 3. Current Infrastructure
+
+### 3.1. Hadoop Environment
+
+Hadoop được triển khai bằng Docker Compose.
+
+- Hadoop version: 3.3.6.
+- Container: `hadoop-node`.
+- HDFS NameNode UI: http://localhost:9870
+- YARN ResourceManager UI: http://localhost:8088
+
+Hadoop image gốc:
+
+```text
 minh119962/bigdatalab-hadoop:3.3.6
 ```
 
-Theo thông tin nhóm đã xác nhận, Image tích hợp:
+Dockerfile của repository mở rộng image này bằng PostgreSQL JDBC Driver để Hive kết nối PostgreSQL.
 
-  Thành phần               Phiên bản/thông tin
-  ------------------------ ---------------------
-  Hadoop                   3.3.6
-  Flume                    1.11.0
-  Sqoop                    1.4.7
-  Hive                     3.1.3
-  Pig                      0.17.0
-  PostgreSQL JDBC Driver   Đã tích hợp
+Các thành phần Hadoop, Hive, Pig, Sqoop và Flume được tích hợp trong image theo cấu hình của nhóm.
 
-**Lưu ý:** PostgreSQL JDBC Driver là thư viện kết nối, không phải
-PostgreSQL Server. Image Hadoop hiện tại không đồng nghĩa PostgreSQL
-Server đã được cài hoặc khởi chạy.
+Hadoop hiện được triển khai theo mô hình một container, không phải cụm nhiều máy độc lập.
 
-### 2.2 Những nội dung đã kiểm thử
+### 3.2. PostgreSQL và Hive Metastore
 
-Môi trường Hadoop đã được khởi chạy bằng Docker Compose. Các kiểm tra đã
-thực hiện và cho kết quả đạt:
+PostgreSQL có hai vai trò cần phân biệt:
 
--   Container `hadoop-node` khởi chạy.
--   `jps` hiển thị NameNode, DataNode, ResourceManager và NodeManager.
--   HDFS thoát Safe Mode (`Safe mode is OFF`).
--   Đã tạo file kiểm thử trong HDFS.
--   File kiểm thử vẫn tồn tại sau khi restart container, xác nhận dữ
-    liệu được giữ bằng Docker volume.
+1. Database lưu dữ liệu nguồn Citi Bike.
+2. Database lưu metadata cho Hive Metastore.
 
-Các kết quả này xác nhận môi trường Hadoop/HDFS cơ bản và cơ chế lưu trữ
-bền vững đã được kiểm thử. Không hiểu điều này là toàn bộ Sqoop, Flume,
-Hive, Pig hay pipeline end-to-end đã được nghiệm thu.
+Hive được cấu hình trong:
 
-### 2.3 Cổng truy cập hiện tại
+```text
+config/hive/hive-site.xml
+```
 
-Theo cấu hình Compose đã chia sẻ:
+JDBC Driver:
 
-  Dịch vụ                     Cổng host:container Mục đích
-  ------------------------- --------------------- ------------------------
-  HDFS NameNode UI                    `9870:9870` Giao diện quản lý HDFS
-  YARN ResourceManager UI             `8088:8088` Giao diện quản lý YARN
+```text
+drivers/postgresql-42.2.27.jar
+```
 
-## 3. Repository và vai trò từng file
+Cấu hình hiện tại khai báo Hive Metastore sử dụng database `hive_metastore`.
 
-Cấu trúc repository hiện được ghi nhận:
+**Lưu ý:** Repository hiện có nhiều cấu hình PostgreSQL với tên database và tài khoản khác nhau. Airflow Compose cũng khai báo một PostgreSQL service riêng cho metadata của Airflow. Không mặc định PostgreSQL của Airflow chính là PostgreSQL của Hive. Khi thay đổi kết nối phải kiểm tra Compose, database, tài khoản và Docker Network tương ứng.
 
-``` text
+### 3.3. Airflow Environment
+
+Airflow được triển khai riêng trong thư mục:
+
+```text
+airflow/
+```
+
+Thông tin chính:
+
+- Apache Airflow 3.1.3.
+- Executor: CeleryExecutor.
+- PostgreSQL: Metadata Database của Airflow.
+- Redis 7.2: Celery Message Broker.
+- API Server: cổng 8080.
+
+Các thành phần chính:
+
+- API Server
+- Scheduler
+- DAG Processor
+- Worker
+- Triggerer
+
+Airflow Web UI:
+
+```text
+http://localhost:8080
+```
+
+Airflow kết nối với Hadoop thông qua Docker Network dùng chung `bigdata-net` và SSH.
+
+DAG tích hợp kiểm tra kết nối:
+
+```text
+airflow/dags/citibike_hadoop_integration.py
+```
+
+DAG này kiểm tra SSH và khả năng truy cập Hadoop/HDFS. Đây là bước kiểm thử tích hợp cơ bản, chưa phải pipeline Citi Bike end-to-end.
+
+## 4. Repository Structure
+
+```text
 BigDataLab-Hadoop-Setup/
+│
+├── airflow/
+│   ├── dags/
+│   │   ├── citibike_hadoop_integration.py
+│   │   └── test_airflow.py
+│   ├── docker-compose.yaml
+│   ├── docker-compose.override.yaml
+│   └── .env.example
+│
+├── config/
+│   └── hive/
+│       └── hive-site.xml
+│
+├── drivers/
+│   └── postgresql-42.2.27.jar
+│
 ├── scripts/
+│   ├── postgres/
+│   │   └── init-databases.sql
 │   └── start-hadoop.sh
-├── .gitignore
+│
+├── Dockerfile
 ├── docker-compose.yml
+├── .gitignore
 ├── README.md
-└── PROJECT_CONTEXT.md
+├── PROJECT_CONTEXT.md
+└── TEAM_WORKFLOW.md
 ```
 
-  -----------------------------------------------------------------------
-  File/thư mục                        Vai trò
-  ----------------------------------- -----------------------------------
-  `docker-compose.yml`                Khai báo service Hadoop, image,
-                                      container name, port mapping,
-                                      volume và mount script khởi động
+Các file quan trọng:
 
-  `scripts/start-hadoop.sh`           Script khởi động Hadoop; kiểm tra
-                                      trạng thái NameNode trước khi
-                                      format để tránh format lại dữ liệu
-                                      đã khởi tạo
+| File                                   | Chức năng                                                           |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `docker-compose.yml`                   | Triển khai Hadoop                                                   |
+| `Dockerfile`                           | Mở rộng Hadoop image, bổ sung JDBC Driver                           |
+| `scripts/start-hadoop.sh`              | Khởi động Hadoop và bảo vệ NameNode khỏi format lại không cần thiết |
+| `config/hive/hive-site.xml`            | Cấu hình Hive Metastore                                             |
+| `airflow/docker-compose.yaml`          | Triển khai Airflow                                                  |
+| `airflow/docker-compose.override.yaml` | Kết nối Airflow với Docker Network của Hadoop                       |
+| `airflow/dags/`                        | Chứa các DAG                                                        |
+| `.gitignore`                           | Loại trừ file local, secrets, logs và file sinh tự động             |
 
-  `.gitignore`                        Loại trừ file/thư mục không nên đưa
-                                      lên Git
+Các file `.env`, SSH private key, logs và cấu hình sinh tự động không được đưa lên Git. Thành viên cần tạo cấu hình local theo file mẫu và hướng dẫn setup.
 
-  `README.md`                         Hướng dẫn người mới setup, khởi
-                                      chạy và kiểm tra môi trường
+## 5. Implementation Status
 
-  `PROJECT_CONTEXT.md`                Tóm tắt bối cảnh kỹ thuật, kiến
-                                      trúc, trạng thái và quy ước để
-                                      thành viên/AI tham khảo
-  -----------------------------------------------------------------------
+| Thành phần                | Trạng thái                       |
+| ------------------------- | -------------------------------- |
+| Hadoop Docker Environment | Đã triển khai và kiểm thử cơ bản |
+| HDFS / YARN               | Đã kiểm thử                      |
+| HDFS Persistent Storage   | Đã kiểm thử                      |
+| PostgreSQL JDBC Driver    | Đã tích hợp vào Hadoop image     |
+| Hive Metastore            | Đã thực hiện kiểm thử cơ bản     |
+| Hive Table / Query        | Đã kiểm thử                      |
+| Airflow Environment       | Đã triển khai, truy cập Web UI   |
+| Airflow - Hadoop SSH      | Có DAG kiểm thử tích hợp         |
+| Sqoop Import thực tế      | Cần kiểm thử trong pipeline      |
+| Flume Ingestion           | Cần triển khai và kiểm thử       |
+| Pig Processing            | Cần triển khai và kiểm thử       |
+| Pipeline End-to-End       | Chưa nghiệm thu                  |
 
-Script `start-hadoop.sh` được mount vào container tại
-`/usr/local/bin/start-hadoop.sh` ở chế độ chỉ đọc (`read-only`) theo cấu
-hình đã kiểm tra. Không tùy tiện bỏ cơ chế bảo vệ hoặc format lại
-NameNode khi đã có dữ liệu.
+Trạng thái phải được cập nhật khi có kết quả kiểm thử mới. Không đánh dấu hoàn thành chỉ vì đã tạo file cấu hình hoặc tải Docker image.
 
-## 4. Compose và dữ liệu bền vững
+## 6. Development Rules and AI Usage
 
-Compose hiện tại đã được kiểm tra bằng:
+AI được sử dụng để hỗ trợ thành viên:
 
-``` powershell
-docker compose config
+- Nghiên cứu công nghệ.
+- Thiết kế và viết code.
+- Giải thích cấu hình.
+- Phân tích và sửa lỗi.
+- Kiểm thử và viết tài liệu.
+
+### Nguyên tắc khi sử dụng AI
+
+1. Đọc `PROJECT_CONTEXT.md` trước khi thực hiện nhiệm vụ.
+2. Đọc thêm các file liên quan trực tiếp đến nhiệm vụ.
+3. Tận dụng cấu hình và thành phần đã có, tránh cài đặt trùng lặp.
+4. Không tự ý thay đổi kiến trúc chung hoặc phiên bản công nghệ.
+5. Phân biệt lệnh chạy trên Windows PowerShell và lệnh chạy trong container.
+6. Giải thích mục đích của các thay đổi và lệnh quan trọng.
+7. Đưa ra cách kiểm thử và kết quả mong đợi.
+8. Không tự nhận một chức năng đã chạy thành công khi chưa có bằng chứng.
+9. Không xóa Docker volume, format HDFS hoặc thay đổi dữ liệu quan trọng khi chưa đánh giá rủi ro.
+10. Không đưa mật khẩu, token hoặc SSH private key vào prompt.
+
+### Prompt mẫu cho thành viên
+
+```text
+Tôi đang tham gia dự án BigDataLab - Citi Bike.
+
+Đây là file PROJECT_CONTEXT.md của dự án.
+Hãy đọc và hiểu kiến trúc trước khi hỗ trợ tôi.
+
+Nhiệm vụ được giao:
+[Mô tả nhiệm vụ]
+
+Yêu cầu:
+
+1. Phân tích vị trí của nhiệm vụ trong pipeline.
+2. Kiểm tra các công nghệ và cấu hình hiện có.
+3. Đề xuất cách triển khai phù hợp với kiến trúc chung.
+4. Chỉ rõ file cần tạo hoặc chỉnh sửa.
+5. Hướng dẫn thực hiện từng bước.
+6. Giải thích các lệnh và cấu hình quan trọng.
+7. Đưa ra cách kiểm thử và kết quả mong đợi.
+8. Không tự ý thay đổi các thành phần chung.
+9. Nếu thiếu thông tin, hãy hỏi hoặc hướng dẫn kiểm tra trước.
+
+Mục tiêu là tạo ra sản phẩm có thể chạy,
+kiểm thử và bàn giao cho các thành viên khác.
 ```
 
-Các volume đã được khai báo:
+## 7. Documentation and Collaboration
 
-  ------------------------------------------------------------------------
-  Volume                  Mount point trong        Vai trò
-                          container                
-  ----------------------- ------------------------ -----------------------
-  `hadoop_data`           `/data/hdfs`             Lưu dữ liệu HDFS
+Các tài liệu có vai trò riêng:
 
-  `hive_metastore`        `/data/hive-metastore`   Vùng lưu trữ được khai
-                                                   báo cho Hive Metastore
-                                                   trong cấu hình hiện tại
-  ------------------------------------------------------------------------
+- `README.md`: Hướng dẫn cài đặt và sử dụng môi trường.
+- `PROJECT_CONTEXT.md`: Cung cấp kiến trúc và bối cảnh kỹ thuật cho AI và thành viên.
+- `TEAM_WORKFLOW.md`: Quy định phân công, phát triển, review và tích hợp code.
 
-**Điểm cần xác minh:** Việc khai báo volume `hive_metastore` tại
-`/data/hive-metastore` chưa đủ để kết luận Hive đang sử dụng PostgreSQL
-làm Metastore backend. Cần kiểm tra `hive-site.xml`, cấu hình Hive và
-dịch vụ Metastore thực tế trước khi thay đổi.
+Nguyên tắc chung:
 
-Không xóa volume Hadoop hoặc chạy lệnh xóa volume khi chưa sao lưu và
-chưa hiểu ảnh hưởng đến dữ liệu.
+- Phát triển trên branch riêng.
+- Kiểm thử trước khi bàn giao.
+- Commit và push code lên GitHub.
+- Tạo Pull Request khi hoàn thành nhiệm vụ.
+- Review thay đổi trước khi merge vào `main`.
+- Cập nhật tài liệu khi kiến trúc hoặc cấu hình thay đổi.
 
-## 5. PostgreSQL -- trạng thái cần thống nhất
-
-Nhóm đang xem xét bổ sung PostgreSQL Server thành container riêng, không
-cài nhồi vào Hadoop Image.
-
-Hai mục đích đang được cân nhắc:
-
-1.  **Database nguồn Citi Bike:** lưu dữ liệu quan hệ để Sqoop kết nối
-    và import vào HDFS.
-2.  **Hive Metastore backend:** lưu metadata mà Hive Metastore quản lý.
-
-Một phương án đang được đề xuất là một PostgreSQL Server với các
-database tách biệt, ví dụ:
-
--   `citibike_db`: dữ liệu nguồn cho Sqoop.
--   `hive_metastore`: metadata của Hive.
-
-Đây mới là phương án đề xuất, cần nhóm trưởng và nhóm xác nhận. Trước
-khi triển khai Hive Metastore trên PostgreSQL, phải kiểm tra cấu hình
-Hive 3.1.3 hiện tại và xác định có cần triển khai Hive Metastore Service
-riêng hay không.
-
-Không nhầm lẫn: - PostgreSQL JDBC Driver: thư viện kết nối. - PostgreSQL
-Server: dịch vụ cơ sở dữ liệu. - Hive Metastore: dịch vụ quản lý
-metadata. - Hive Metastore database: nơi lưu metadata của Hive
-Metastore.
-
-Nếu PostgreSQL được bổ sung, nên khai báo thành service riêng trong
-Docker Compose, dùng volume riêng và kết nối qua Docker network khi cần.
-Không cần thay thế hoặc build lại Hadoop Image chỉ để bổ sung PostgreSQL
-Server.
-
-## 6. Apache Airflow -- định hướng triển khai
-
-Nhóm chọn Apache Airflow thay Oozie để điều phối workflow theo công nghệ
-tương đương được phép sử dụng trong đề bài.
-
-Phạm vi dự kiến:
-
--   Xây dựng Airflow image hoặc cấu hình triển khai riêng.
--   Khởi chạy các thành phần Airflow cần thiết.
--   Thiết kế DAG bằng Python.
--   Khai báo task, dependencies và thứ tự thực hiện.
--   Điều phối các công đoạn ingestion, storage và processing do thành
-    viên phát triển.
--   Ghi nhận trạng thái và log thực thi.
--   Kiểm thử workflow và bàn giao DAG cùng cấu hình.
-
-**Nguyên tắc kiến trúc:** Không cài Airflow trực tiếp vào Hadoop Image
-hiện tại. Airflow nên là service/image độc lập và kết nối với
-Hadoop/PostgreSQL qua Docker network khi cần.
-
-Airflow chưa được xem là đã triển khai chỉ vì đã được chọn. Phiên bản,
-executor, metadata database, cấu hình kết nối và cách chạy task phải
-được thiết kế, kiểm thử và cập nhật sau khi chốt.
-
-## 7. Quy ước phát triển và bàn giao
-
-1.  Mỗi thành viên nhận một phần công việc cụ thể và phát triển độc lập.
-2.  Thành viên tự kiểm thử phần mình trước khi bàn giao.
-3.  Sản phẩm được đưa lên GitHub theo cấu trúc repository nhóm thống
-    nhất.
-4.  Người review kiểm tra code, cấu hình, kết quả chạy và bằng chứng.
-5.  Trường là nhóm trưởng, theo dõi tiến độ và review tổng thể.
-6.  Người phụ trách kỹ thuật môi trường hỗ trợ kiểm tra tương thích và
-    tích hợp.
-7.  Chỉ tích hợp vào pipeline cuối khi đầu vào, đầu ra và cách chạy đã
-    rõ ràng.
-
-### Nội dung bàn giao tối thiểu cho mỗi công đoạn
-
--   Mã nguồn/script/configuration cần thiết.
--   File Markdown mô tả mục đích và cách chạy.
--   Yêu cầu và định dạng đầu vào.
--   Đầu ra tạo ra, vị trí lưu và định dạng.
--   Lệnh chạy hoặc cách kích hoạt.
--   Log, ảnh chụp hoặc kết quả chứng minh chạy thành công.
--   Lỗi đã biết và cách xử lý (nếu có).
-
-Không chỉ bàn giao ảnh chụp hoặc mô tả mà thiếu mã nguồn/cấu hình có thể
-chạy lại.
-
-## 8. Hướng dẫn AI khi hỗ trợ thành viên
-
-Khi sử dụng AI cho dự án, thành viên nên cung cấp `PROJECT_CONTEXT.md`
-và các file liên quan đến nhiệm vụ đang làm.
-
-AI cần tuân thủ:
-
-1.  Đọc bối cảnh dự án và repository trước khi đề xuất cài đặt hoặc viết
-    code.
-2.  Ưu tiên đúng phiên bản công nghệ đã ghi nhận.
-3.  Không đề xuất cài lại thành phần đã có trong Hadoop Image nếu chưa
-    có lý do kỹ thuật.
-4.  Không giả định PostgreSQL Server, Hive Metastore trên PostgreSQL
-    hoặc Airflow đã triển khai khi trạng thái chưa xác nhận.
-5.  Không tự ý thay đổi Hadoop Image, script khởi động, volume hoặc cấu
-    hình HDFS đã kiểm thử.
-6.  Khi đề xuất thay đổi Compose, chỉ rõ service, port, volume, network
-    và biến môi trường bị ảnh hưởng.
-7.  Phân biệt lệnh chạy trên Windows PowerShell/host với lệnh chạy bên
-    trong container.
-8.  Đưa ra lệnh kiểm tra sau mỗi thay đổi và kết quả mong đợi.
-9.  Không yêu cầu format lại NameNode, xóa volume hoặc xóa dữ liệu nếu
-    chưa đánh giá rủi ro và có xác nhận.
-10. Nếu thiếu thông tin, hỏi hoặc đề xuất lệnh kiểm tra trước khi kết
-    luận; không tự bịa cấu hình.
-
-### Mẫu yêu cầu AI
-
-``` text
-Đây là PROJECT_CONTEXT.md và các file liên quan đến nhiệm vụ của tôi.
-Hãy đọc bối cảnh dự án trước khi hỗ trợ.
-
-Nhiệm vụ của tôi là: [mô tả nhiệm vụ].
-
-Hãy:
-1. Xác định thành phần hiện có có thể sử dụng lại.
-2. Chỉ ra file cần tạo hoặc chỉnh sửa.
-3. Đề xuất các bước triển khai theo thứ tự.
-4. Phân biệt lệnh chạy trên PowerShell và trong container.
-5. Đưa ra cách kiểm thử và kết quả mong đợi.
-6. Không thay đổi các thành phần đã kiểm thử nếu không cần thiết.
-7. Nêu rõ mọi giả định hoặc thông tin cần xác minh.
-```
-
-## 9. Trạng thái dự án và các việc cần xác minh
-
-  -----------------------------------------------------------------------
-  Hạng mục                            Trạng thái hiện ghi nhận
-  ----------------------------------- -----------------------------------
-  Hadoop Image 3.3.6                  Đã xây dựng và sử dụng
-
-  HDFS/YARN khởi động                 Đã kiểm thử cơ bản
-
-  HDFS persistence qua restart        Đã kiểm thử
-
-  README và hướng dẫn setup           Đã có; cập nhật khi môi trường thay
-                                      đổi
-
-  Sqoop import thực tế từ PostgreSQL  Cần kiểm thử theo pipeline
-
-  Flume ingestion thực tế             Cần triển khai/kiểm thử theo nguồn
-                                      log đã chọn
-
-  Hive/Pig processing                 Cần kiểm thử theo phần việc và
-                                      dataset
-
-  PostgreSQL Server container         Đang cần bổ sung/chốt cấu hình
-
-  Hive Metastore dùng PostgreSQL      Chưa xác minh/chưa chốt
-
-  Airflow                             Đã chọn về định hướng; cần triển
-                                      khai
-
-  DAG end-to-end                      Chưa nghiệm thu
-  -----------------------------------------------------------------------
-
-## 10. Quy tắc cập nhật tài liệu
-
--   Khi một thành phần được triển khai thành công, cập nhật trạng thái
-    và ghi phiên bản/cách kiểm thử.
--   Khi đề xuất được nhóm trưởng xác nhận, chuyển nội dung từ "đang đề
-    xuất" sang cấu hình đã thống nhất.
--   Không giữ thông tin cũ nếu cấu hình thực tế đã thay đổi.
--   Không ghi "hoàn thành" nếu mới chỉ tải image hoặc khai báo service
-    mà chưa kiểm thử.
--   README là hướng dẫn setup cho người sử dụng repository;
-    `PROJECT_CONTEXT.md` là tài liệu bối cảnh kỹ thuật cho thành viên và
-    AI. Hai file bổ trợ nhau, không thay thế nhau.
-
-**Tài liệu này là bản tóm tắt bối cảnh dự án, không thay thế cấu hình
-thực tế, README, đề bài của giảng viên hoặc quyết định kiến trúc mới
-nhất của nhóm.**
+**Mục tiêu cuối cùng: Xây dựng một Big Data Pipeline có thể tái tạo, kiểm thử, tích hợp và vận hành trên môi trường thống nhất của nhóm.**
