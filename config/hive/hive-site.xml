@@ -1,0 +1,51 @@
+<configuration>
+
+    <!-- Hive Warehouse -->
+    <property>
+        <name>hive.metastore.warehouse.dir</name>
+        <value>hdfs:///user/hive/warehouse</value>
+    </property>
+
+    <!-- PostgreSQL Metastore -->
+    <property>
+        <name>javax.jdo.option.ConnectionURL</name>
+        <value>jdbc:postgresql://postgres:5432/hive_metastore</value>
+    </property>
+
+    <property>
+        <name>javax.jdo.option.ConnectionDriverName</name>
+        <value>org.postgresql.Driver</value>
+    </property>
+
+    <property>
+        <name>javax.jdo.option.ConnectionUserName</name>
+        <value>student</value>
+    </property>
+
+    <property>
+        <name>javax.jdo.option.ConnectionPassword</name>
+        <value>student123</value>
+    </property>
+
+    <!-- Metastore configuration -->
+    <property>
+        <name>hive.metastore.uris</name>
+        <value></value>
+    </property>
+
+    <property>
+        <name>hive.metastore.schema.verification</name>
+        <value>false</value>
+    </property>
+
+    <property>
+        <name>datanucleus.schema.autoCreateAll</name>
+        <value>false</value>
+    </property>
+
+    <property>
+        <name>hive.metastore.schema.verification.record.version</name>
+        <value>false</value>
+    </property>
+
+</configuration>
