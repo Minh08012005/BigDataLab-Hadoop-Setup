@@ -791,3 +791,18 @@ bài làm chính thức của thành viên.
 Thành viên chịu trách nhiệm triển khai
 nghiệp vụ trên bộ dữ liệu Citi Bike thực tế
 theo yêu cầu của đề bài.
+
+---
+
+## 10. Hướng dẫn bắt đầu thực hiện nhiệm vụ
+
+Sau khi hoàn thành toàn bộ các bước setup
+và xác nhận môi trường hoạt động, thành viên
+đọc tiếp tài liệu:
+
+[Hướng dẫn sử dụng AI – AI_GUIDE.md](AI_GUIDE.md)
+
+Tài liệu hướng dẫn cách cung cấp bối cảnh
+dự án cho AI, triển khai nhiệm vụ, xử lý lỗi,
+thu thập minh chứng và xây dựng bài làm
+theo đúng kiến trúc chung của nhóm.
