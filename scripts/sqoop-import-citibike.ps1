@@ -1,3 +1,7 @@
+param(
+    [string]$Username = "student"
+)
+
 $ErrorActionPreference = 'Stop'
 $runId = Get-Date -Format 'yyyyMMdd_HHmmss'
 $destination = "/raw/citibike/sqoop/lan_$runId"
@@ -6,10 +10,11 @@ docker exec hadoop-node hdfs dfs -mkdir -p /raw/citibike/sqoop
 if ($LASTEXITCODE -ne 0) { throw 'Could not create the HDFS parent directory.' }
 
 Write-Host "HDFS destination: $destination"
+Write-Host "PostgreSQL username: $Username"
 
 docker exec -it hadoop-node sqoop import `
   --connect 'jdbc:postgresql://citibike-postgres:5432/citibike' `
-  --username postgres -P `
+  --username $Username -P `
   --table citibike_trips_lab `
   --target-dir $destination `
   --num-mappers 1 `
