@@ -1,3 +1,11 @@
+
+-- Initialize Hive database
+CREATE DATABASE IF NOT EXISTS citibike;
+
+USE citibike;
+
+
+
 -- ============================================
 -- Citi Bike Data Cleaning - Apache Hive
 -- Input: Sqoop data on HDFS
