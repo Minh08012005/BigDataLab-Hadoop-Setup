@@ -5,7 +5,7 @@
 -- Output: /processed/citibike/pig_cleaned
 -- ============================================
 
-raw = LOAD '/raw/citibike/sqoop/lan_20261209_175245/part-m-00000'
+raw = LOAD '$INPUT_HDFS_PATH/part-m-00000'
 USING PigStorage('\t')
 AS (
     ride_id:chararray,

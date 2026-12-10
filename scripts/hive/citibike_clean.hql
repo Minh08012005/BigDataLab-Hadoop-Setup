@@ -1,4 +1,4 @@
-﻿-- ============================================
+-- ============================================
 -- Citi Bike Data Cleaning - Apache Hive
 -- Input: Sqoop data on HDFS
 -- Output: /processed/citibike/hive_cleaned
@@ -22,7 +22,11 @@ CREATE EXTERNAL TABLE IF NOT EXISTS citibike.citibike_trips_raw (
 ROW FORMAT DELIMITED
 FIELDS TERMINATED BY '\t'
 STORED AS TEXTFILE
-LOCATION '/raw/citibike/sqoop/lan_20261209_175245';
+LOCATION '${hivevar:INPUT_HDFS_PATH}';
+
+-- Update LOCATION even when the external table already exists.
+ALTER TABLE citibike.citibike_trips_raw
+SET LOCATION '${hivevar:INPUT_HDFS_PATH}';
 
 CREATE EXTERNAL TABLE IF NOT EXISTS citibike.citibike_trips_cleaned (
     ride_id STRING,

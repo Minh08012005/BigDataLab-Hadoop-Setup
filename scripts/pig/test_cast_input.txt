@@ -1,0 +1,5 @@
+valid,40.7128
+empty,
+invalid,abc
+zero,0
+negative,-73.9877
