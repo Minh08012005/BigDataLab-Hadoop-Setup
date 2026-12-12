@@ -6,7 +6,7 @@
         <value>hdfs:///user/hive/warehouse</value>
     </property>
 
-    <!-- PostgreSQL Metastore -->
+        <!-- PostgreSQL Metastore -->
     <property>
         <name>javax.jdo.option.ConnectionURL</name>
         <value>jdbc:postgresql://postgres:5432/hive_metastore</value>
