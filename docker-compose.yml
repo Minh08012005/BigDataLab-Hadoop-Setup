@@ -13,17 +13,20 @@ services:
       - "8088:8088"
 
     volumes:
-      # Hadoop HDFS persistent storage
+      # Preserve existing HDFS and Hive data.
       - hadoop_data:/data/hdfs
-
-      # Existing Hive storage
       - hive_metastore:/data/hive-metastore
 
-      # Hadoop startup script
-      - ./scripts/start-hadoop.sh:/usr/local/bin/start-hadoop.sh:ro
+      # Mount only the SSH public key bootstrap directory.
+      - ./config/ssh:/opt/bootstrap/ssh:ro
 
-      # Hive configuration: PostgreSQL Metastore
+      # Hadoop startup and Hive configuration/scripts.
+      - ./scripts/start-hadoop.sh:/usr/local/bin/start-hadoop.sh:ro
       - ./config/hive/hive-site.xml:/opt/hive/conf/hive-site.xml:ro
+      - ./scripts/hive:/opt/hive/scripts:ro
+
+    secrets:
+      - sqoop_password
 
     networks:
       - bigdata-net
@@ -31,6 +34,10 @@ services:
 volumes:
   hadoop_data:
   hive_metastore:
+
+secrets:
+  sqoop_password:
+    file: ./secrets/sqoop_password.txt
 
 networks:
   bigdata-net:

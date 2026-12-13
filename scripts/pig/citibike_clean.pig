@@ -55,5 +55,5 @@ cleaned = FILTER typed BY
     end_lng IS NOT NULL AND end_lng >= -180 AND end_lng <= 180;
 
 -- Save cleaned data
-STORE cleaned INTO '/processed/citibike/pig_cleaned'
+STORE cleaned INTO '$OUTPUT_HDFS_PATH'
 USING PigStorage('\t');
