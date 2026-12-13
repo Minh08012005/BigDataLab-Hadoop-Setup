@@ -32,3 +32,8 @@ airflow/config/airflow.cfg
 
 # Backup files
 airflow/*.bak
+
+
+# Local secrets and host-specific SSH authorization files
+/secrets/sqoop_password.txt
+/config/ssh/authorized_keys
